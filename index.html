@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Interactive Audit Checklist – Web Servers & Web Applications</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#121a2b; --muted:#8aa0c7; --text:#e8f0ff; --accent:#61dafb; --ok:#2ecc71; --warn:#f1c40f; --bad:#e74c3c; --border:#233455;
+  }
+  html,body{height:100%;}
+  body{margin:0; font:16px/1.45 system-ui,Segoe UI,Roboto,Arial,sans-serif; color:var(--text); background:radial-gradient(1200px 800px at 10% -10%,#1b2a4a 0%,#0b1220 55%), var(--bg);}
+  header{position:sticky; top:0; background:rgba(11,18,32,.85); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); z-index:30}
+  header .wrap{max-width:1100px; margin:auto; padding:12px 16px; display:grid; grid-template-columns: 1fr auto; gap:12px; align-items:center}
+  h1{margin:0; font-size:1.25rem; letter-spacing:.3px}
+  .actions{display:flex; flex-wrap:wrap; gap:8px}
+  button, select, input[type="date"], input[type="text"]{background:#0e172a; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font:inherit}
+  button{cursor:pointer}
+  button.primary{background:linear-gradient(180deg,#1f2d4d,#17233d); border-color:#2a3d66}
+  button:hover{border-color:#3a5fa5}
+  main{max-width:1100px; margin:18px auto; padding:0 16px 48px}
+  .grid{display:grid; grid-template-columns:1fr; gap:16px}
+  @media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+  section.card{background:rgba(18,26,43,.7); border:1px solid var(--border); border-radius:14px; overflow:hidden}
+  section.card > header{position:relative; top:auto; border:0; backdrop-filter:none}
+  section.card h2{margin:0; padding:14px 16px; font-size:1.05rem; display:flex; align-items:center; justify-content:space-between}
+  .progress{height:9px; background:#0e172a; border-top:1px solid var(--border); border-bottom:1px solid #0a1120}
+  .bar{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#9ae6ff); transition:width .25s ease}
+  details.item{border-top:1px dashed #233455}
+  details.item[open]{background:rgba(14,23,42,.5)}
+  summary{list-style:none; display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:12px 14px; cursor:pointer}
+  summary::-webkit-details-marker{display:none}
+  .chk{transform:translateY(1px)}
+  .title{font-weight:600}
+  .meta{font-size:.8rem; color:var(--muted)}
+  .controls{display:grid; gap:10px; grid-template-columns:1fr; padding:0 14px 14px}
+  @media(min-width:720px){.controls{grid-template-columns: minmax(180px,220px) minmax(140px,1fr) minmax(120px,200px) minmax(140px,1fr)}}
+  .controls label{display:flex; flex-direction:column; gap:6px; font-size:.85rem}
+  textarea{min-height:72px; resize:vertical; padding:10px; border-radius:10px; border:1px solid var(--border); background:#0e172a; color:var(--text)}
+  .status-Passed{color:var(--ok)}
+  .status-Open{color:var(--bad)}
+  .status-Partial{color:var(--warn)}
+  .pill{border:1px solid var(--border); padding:2px 8px; border-radius:999px; font-size:.75rem; color:var(--muted)}
+  .footer{display:flex; gap:8px; flex-wrap:wrap; padding:12px 14px; border-top:1px dashed #233455}
+  .muted{color:var(--muted)}
+  .filters{display:flex; gap:8px; align-items:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Interactive Audit Checklist – Web Servers & Web Applications</h1>
+    <div class="actions">
+      <button class="primary" id="expandAll">Expand all</button>
+      <button id="collapseAll">Collapse all</button>
+      <button id="save">Save</button>
+      <button id="reset">Reset</button>
+      <button id="exportJson">Export JSON</button>
+      <button id="exportCsv">Export CSV</button>
+      <button id="exportpdf">Export pdf</button>
+      <button id="print">Print</button>
+      <span class="pill" id="overall">0 / 0 Completed</span>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="filters">
+    <label>Status filter:
+      <select id="statusFilter">
+        <option value="">All</option>
+        <option>Open</option>
+        <option>Partial</option>
+        <option>Passed</option>
+      </select>
+    </label>
+    <label>Risk filter:
+      <select id="riskFilter">
+        <option value="">All</option>
+        <option>Low</option>
+        <option>Medium</option>
+        <option>High</option>
+        <option>Critical</option>
+      </select>
+    </label>
+  </div>
+  <div class="grid">
+
+    <!-- Web Servers Card -->
+    <section class="card" id="servers">
+      <header><h2>Auditing Web Servers <span class="pill" id="serversCount">0/0</span></h2></header>
+      <div class="progress"><div class="bar" id="serversBar"></div></div>
+      <div class="items"></div>
+      <div class="footer muted">Tip: Add evidence, owners, and due dates to each item. Use Export for reporting.</div>
+    </section>
+
+    <!-- Web Applications Card -->
+    <section class="card" id="apps">
+      <header><h2>Auditing Web Applications <span class="pill" id="appsCount">0/0</span></h2></header>
+      <div class="progress"><div class="bar" id="appsBar"></div></div>
+      <div class="items"></div>
+      <div class="footer muted">Reference: OWASP ASVS / Top 10 categories map well to these checks.</div>
+    </section>
+
+  </div>
+</main>
+<script>
+const DATA = {
+  servers:[
+    'Verify that the web server is running on a dedicated system and not with other critical applications.',
+    'Verify that the web server is fully patched and updated with the latest approved code.',
+    'Verify that unnecessary services, modules, objects, and APIs are removed or disabled. Running services and modules should use least-privileged accounts.',
+    'Verify that only appropriate protocols and ports are allowed to access the web server.',
+    'Verify that accounts allowing access to the web server are managed appropriately and hardened with strong passwords.',
+    'Ensure that appropriate controls exist for files, directories, and virtual directories.',
+    'Ensure that the web server has appropriate logging enabled and secured.',
+    'Ensure that script extensions are mapped appropriately.',
+    'Verify the validity and use of any server certificates in use.'
+  ],
+  apps:[
+    'Ensure that the web application is protected against injection attacks.',
+    'Review the website for cross-site-scripting vulnerabilities.',
+    'Review the application for broken authentication and session management vulnerabilities.',
+    'Verify that proper object reference and authorization controls are enforced.',
+    'Verify that controls are in place to prevent Cross Site Request Forgery (CSRF or XSRF).',
+    'Review controls surrounding maintaining a secure configuration.',
+    'Verify that secure cryptographic storage mechanisms are used correctly.',
+    'Verify that proper controls are in place to restrict URL filtering.',
+    'Evaluate transport layer protection mechanisms (network traffic encryption) to protect sensitive information.',
+    'Review the web application redirects and forwards to verify that only valid URLs are accessible.',
+    'Verify that all input is validated prior to use by the web server.',
+    'Evaluate the use of proper error handling.'
+  ]
+};
+
+const STATUS = ['Open','Partial','Passed'];
+const RISK = ['Low','Medium','High','Critical'];
+
+function el(tag, attrs={}, children=[]) {
+  const node = document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v])=>{
+    if (k==='class') node.className=v; else if(k==='html') node.innerHTML=v; else node.setAttribute(k,v);
+  });
+  (Array.isArray(children)?children:[children]).filter(Boolean).forEach(c=>{
+    if (typeof c==='string') node.appendChild(document.createTextNode(c)); else node.appendChild(c);
+  });
+  return node;
+}
+
+function itemTemplate(section, idx, text){
+  const id = `${section}-${idx}`;
+  const det = el('details',{class:'item', id:`det-${id}`});
+  const sum = el('summary');
+  const cb = el('input',{type:'checkbox', class:'chk', id:`chk-${id}`});
+  const title = el('span',{class:'title'}, text);
+  const meta = el('span',{class:'meta', id:`meta-${id}`}, '');
+  sum.append(cb, title, meta);
+  const controls = el('div',{class:'controls'});
+  const statusSel = el('select',{id:`status-${id}`}, STATUS.map(s=>el('option',{},s)));
+  const riskSel = el('select',{id:`risk-${id}`}, RISK.map(s=>el('option',{},s)));
+  const owner = el('input',{type:'text', placeholder:'Owner / Control custodian', id:`owner-${id}`});
+  const due = el('input',{type:'date', id:`due-${id}`});
+  const notes = el('textarea',{placeholder:'Evidence, observations, references, test steps, screenshots link…', id:`notes-${id}`});
+
+  controls.append(
+    el('label',{},[el('span',{},'Status'), statusSel]),
+    el('label',{},[el('span',{},'Risk'), riskSel]),
+    el('label',{},[el('span',{},'Owner'), owner]),
+    el('label',{},[el('span',{},'Due Date'), due]),
+    el('label',{style:'grid-column:1/-1'},[el('span',{},'Notes / Evidence'), notes])
+  );
+  det.append(sum, controls);
+  return det;
+}
+
+function build(){
+  const sWrap = document.querySelector('#servers .items');
+  const aWrap = document.querySelector('#apps .items');
+  DATA.servers.forEach((t,i)=> sWrap.appendChild(itemTemplate('srv', i+1, t)) );
+  DATA.apps.forEach((t,i)=> aWrap.appendChild(itemTemplate('app', i+1, t)) );
+}
+
+function updateProgress(){
+  const update = (sectionPrefix, cardId, barId, countId)=>{
+    const checks = [...document.querySelectorAll(`[id^="chk-${sectionPrefix}"]`)];
+    const done = checks.filter(c=>c.checked).length;
+    const total = checks.length;
+    const pct = total? Math.round((done/total)*100):0;
+    document.getElementById(barId).style.width = pct+'%';
+    document.getElementById(countId).textContent = `${done}/${total}`;
+    return {done,total};
+  };
+  const s = update('srv','servers','serversBar','serversCount');
+  const a = update('app','apps','appsBar','appsCount');
+  const allDone = s.done + a.done, allTotal = s.total + a.total;
+  document.getElementById('overall').textContent = `${allDone} / ${allTotal} Completed`;
+}
+
+function syncMeta(){
+  const all = [...document.querySelectorAll('details.item')];
+  all.forEach(d=>{
+    const id = d.id.replace('det-','');
+    const status = document.getElementById(`status-${id}`).value;
+    const risk = document.getElementById(`risk-${id}`).value;
+    const checked = document.getElementById(`chk-${id}`).checked;
+    const meta = document.getElementById(`meta-${id}`);
+    meta.className='meta';
+    const parts = [];
+    if (status) parts.push(`Status: `+status);
+    if (risk) parts.push(`Risk: `+risk);
+    if (checked) parts.push('✔ Completed');
+    meta.textContent = parts.join(' • ');
+    meta.classList.add(`status-${status||'Open'}`);
+  });
+}
+
+function saveState(){
+  const state = {};
+  document.querySelectorAll('details.item').forEach(d=>{
+    const id = d.id.replace('det-','');
+    state[id] = {
+      open: d.open,
+      checked: document.getElementById(`chk-${id}`).checked,
+      status: document.getElementById(`status-${id}`).value,
+      risk: document.getElementById(`risk-${id}`).value,
+      owner: document.getElementById(`owner-${id}`).value,
+      due: document.getElementById(`due-${id}`).value,
+      notes: document.getElementById(`notes-${id}`).value
+    };
+  });
+  localStorage.setItem('auditChecklistState', JSON.stringify(state));
+}
+
+function loadState(){
+  const raw = localStorage.getItem('auditChecklistState');
+  if(!raw) return;
+  try{
+    const state = JSON.parse(raw);
+    Object.entries(state).forEach(([id,v])=>{
+      const d = document.getElementById(`det-${id}`);
+      if (!d) return;
+      d.open = !!v.open;
+      ['chk','status','risk','owner','due','notes'].forEach(k=>{
+        const elid = `${k==='chk'?'chk':k}-${id}`;
+        const node = document.getElementById(elid);
+        if(!node) return;
+        if (k==='chk') node.checked = !!v.checked;
+        else node.value = v[k] ?? node.value;
+      });
+    });
+  }catch(e){console.warn('Load failed',e)}
+}
+
+function exportJSON(){
+  const payload = [];
+  document.querySelectorAll('details.item').forEach(d=>{
+    const id = d.id.replace('det-','');
+    const title = d.querySelector('.title').textContent.trim();
+    payload.push({
+      id, title,
+      section: id.startsWith('srv')?'Web Server':'Web Application',
+      completed: document.getElementById(`chk-${id}`).checked,
+      status: document.getElementById(`status-${id}`).value,
+      risk: document.getElementById(`risk-${id}`).value,
+      owner: document.getElementById(`owner-${id}`).value,
+      due: document.getElementById(`due-${id}`).value,
+      notes: document.getElementById(`notes-${id}`).value
+    });
+  });
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'audit-checklist.json';
+  a.click();
+}
+
+function exportCSV(){
+  const rows = [['Section','ID','Title','Completed','Status','Risk','Owner','Due','Notes']];
+  const esc = s=>('"'+String(s).replaceAll('"','""')+'"');
+  document.querySelectorAll('details.item').forEach(d=>{
+    const id = d.id.replace('det-','');
+    const title = d.querySelector('.title').textContent.trim();
+    rows.push([
+      id.startsWith('srv')?'Web Server':'Web Application',
+      id,
+      title,
+      document.getElementById(`chk-${id}`).checked,
+      document.getElementById(`status-${id}`).value,
+      document.getElementById(`risk-${id}`).value,
+      document.getElementById(`owner-${id}`).value,
+      document.getElementById(`due-${id}`).value,
+      document.getElementById(`notes-${id}`).value.replace(/\n/g,' ')
+    ]);
+  });
+  const csv = rows.map(r=>r.map(esc).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'audit-checklist.csv';
+  a.click();
+}
+function exportpdf(){
+  const rows = [['Section','ID','Title','Completed','Status','Risk','Owner','Due','Notes']];
+  const esc = s=>('"'+String(s).replaceAll('"','""')+'"');
+  document.querySelectorAll('details.item').forEach(d=>{
+    const id = d.id.replace('det-','');
+    const title = d.querySelector('.title').textContent.trim();
+    rows.push([
+      id.startsWith('srv')?'Web Server':'Web Application',
+      id,
+      title,
+      document.getElementById(`chk-${id}`).checked,
+      document.getElementById(`status-${id}`).value,
+      document.getElementById(`risk-${id}`).value,
+      document.getElementById(`owner-${id}`).value,
+      document.getElementById(`due-${id}`).value,
+      document.getElementById(`notes-${id}`).value.replace(/\n/g,' ')
+    ]);
+  });
+  const pdf = rows.map(r=>r.map(esc).join(',')).join('\n');
+  const blob = new Blob([pdf], {type:'text/pdf'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'audit-checklist.pdf';
+  a.click();
+}
+function applyFilters(){
+  const sf = document.getElementById('statusFilter').value;
+  const rf = document.getElementById('riskFilter').value;
+  document.querySelectorAll('details.item').forEach(d=>{
+    const id = d.id.replace('det-','');
+    const s = document.getElementById(`status-${id}`).value;
+    const r = document.getElementById(`risk-${id}`).value;
+    const show = (!sf || s===sf) && (!rf || r===rf);
+    d.style.display = show ? '' : 'none';
+  });
+}
+
+function bind(){
+  document.getElementById('expandAll').addEventListener('click',()=>{
+    document.querySelectorAll('details.item').forEach(d=>d.open=true);
+  });
+  document.getElementById('collapseAll').addEventListener('click',()=>{
+    document.querySelectorAll('details.item').forEach(d=>d.open=false);
+  });
+  document.getElementById('save').addEventListener('click',()=>{saveState(); alert('Saved locally to this browser.');});
+  document.getElementById('reset').addEventListener('click',()=>{
+    if(!confirm('Clear all fields and local saved state?')) return;
+    localStorage.removeItem('auditChecklistState');
+    location.reload();
+  });
+  document.getElementById('exportJson').addEventListener('click', exportJSON);
+  document.getElementById('exportCsv').addEventListener('click', exportCSV);
+  document.getElementById('exportpdf').addEventListener('click', exportpdf);
+  document.getElementById('print').addEventListener('click', ()=>window.print());
+  document.getElementById('statusFilter').addEventListener('change', applyFilters);
+  document.getElementById('riskFilter').addEventListener('change', applyFilters);
+
+  // Update progress & meta on interactions
+  document.body.addEventListener('input', e=>{
+    if (e.target.matches('input, select, textarea')){
+      syncMeta();
+      updateProgress();
+    }
+  });
+
+  // Keyboard accessibility for summary
+  document.querySelectorAll('summary').forEach(s=>{
+    s.setAttribute('aria-expanded','false');
+    s.addEventListener('click', ()=>{
+      const d=s.parentElement; s.setAttribute('aria-expanded', d.open?'true':'false');
+    });
+  });
+}
+
+// Initialize
+build();
+loadState();
+syncMeta();
+updateProgress();
+bind();
+</script>
+</body>
+</html>
